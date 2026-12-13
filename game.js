@@ -1,0 +1,389 @@
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const $ = (id) => document.getElementById(id);
+const trackSamples = [];
+const keys = {};
+const raceCars = [
+  { name: "VER", color: "#4b55d9" },
+  { name: "NOR", color: "#ff8700" },
+  { name: "LEC", color: "#dc1f26" },
+  { name: "PIA", color: "#ff8700" },
+  { name: "RUS", color: "#27a8b9" },
+  { name: "SAI", color: "#dc1f26" },
+  { name: "HAM", color: "#27a8b9" },
+];
+
+const state = {
+  started: false,
+  finished: false,
+  countdown: 4,
+  countdownTimer: 0,
+  lap: 1,
+  laps: 3,
+  lapStart: 0,
+  bestLap: Infinity,
+  raceStart: 0,
+  ers: 100,
+};
+
+const player = {
+  x: 0, y: 0, angle: 0, speed: 0,
+  progress: 0, lapProgress: 0, laps: 0,
+};
+
+const ai = raceCars.map((car, i) => ({
+  ...car,
+  progress: i * 0.011 + 0.04,
+  speed: 0.00018 + i * 0.000002,
+  offset: (i - 3) * 18,
+  lap: 0,
+}));
+
+function trackPoint(t) {
+  const x = 550 + 420 * Math.cos(t) + 28 * Math.cos(2 * t);
+  const y = 350 + 250 * Math.sin(t) + 66 * Math.sin(2 * t);
+  return { x, y };
+}
+
+function trackAngle(t) {
+  const p1 = trackPoint(t - 0.001);
+  const p2 = trackPoint(t + 0.001);
+  return Math.atan2(p2.y - p1.y, p2.x - p1.x);
+}
+
+for (let i = 0; i <= 3600; i++) {
+  const t = i / 3600 * Math.PI * 2;
+  trackSamples.push({ t, ...trackPoint(t) });
+}
+
+function nearestTrack(x, y) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (let i = 0; i < trackSamples.length; i++) {
+    const p = trackSamples[i];
+    const dx = p.x - x;
+    const dy = p.y - y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bestDistance) {
+      bestDistance = d2;
+      best = i;
+    }
+  }
+  return { index: best, distance: Math.sqrt(bestDistance), sample: trackSamples[best] };
+}
+
+function reset() {
+  const startT = -Math.PI / 2;
+  const p = trackPoint(startT);
+  player.x = p.x - 8;
+  player.y = p.y + 32;
+  player.angle = trackAngle(startT);
+  player.speed = 0;
+  player.progress = 0.75;
+  player.lapProgress = 0;
+  player.laps = 0;
+  state.started = false;
+  state.finished = false;
+  state.countdown = 4;
+  state.countdownTimer = 0;
+  state.lap = 1;
+  state.lapStart = 0;
+  state.bestLap = Infinity;
+  state.ers = 100;
+  ai.forEach((car, i) => {
+    car.progress = i * 0.011 + 0.04;
+    car.lap = 0;
+  });
+  $("finish").classList.add("hidden");
+  $("countdown").textContent = "";
+  $("lap").textContent = "1";
+  $("bestLap").textContent = "--:--.---";
+  $("currentLap").textContent = "--:--.---";
+}
+
+function formatTime(ms) {
+  if (!Number.isFinite(ms)) return "--:--.---";
+  const minutes = Math.floor(ms / 60000);
+  const seconds = Math.floor(ms / 1000) % 60;
+  const millis = Math.floor(ms % 1000);
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
+}
+
+function updatePlayer(dt, now) {
+  if (!state.started || state.finished) return;
+
+  const throttle = keys.ArrowUp || keys.KeyW || keys.TouchThrottle;
+  const brake = keys.ArrowDown || keys.KeyS || keys.TouchBrake;
+  const left = keys.ArrowLeft || keys.KeyA || keys.TouchLeft;
+  const right = keys.ArrowRight || keys.KeyD || keys.TouchRight;
+  const near = nearestTrack(player.x, player.y);
+  const offTrack = near.distance > 82;
+
+  if (throttle) player.speed += (offTrack ? 280 : 520) * dt;
+  if (brake) player.speed -= 760 * dt;
+
+  const boosting = keys.ShiftLeft || keys.Space;
+  if (boosting && throttle && state.ers > 0 && player.speed > 40) {
+    player.speed += 390 * dt;
+    state.ers = Math.max(0, state.ers - 24 * dt);
+  } else {
+    state.ers = Math.min(100, state.ers + 7 * dt);
+  }
+
+  const maxSpeed = offTrack ? 100 : 330;
+  player.speed -= (offTrack ? 260 : 72) * dt;
+  player.speed = Math.max(-70, Math.min(maxSpeed, player.speed));
+
+  const steer = (right ? 1 : 0) - (left ? 1 : 0);
+  if (Math.abs(player.speed) > 3) {
+    const steerScale = Math.min(1.5, 0.55 + Math.abs(player.speed) / 220);
+    player.angle += steer * 1.55 * steerScale * dt * (player.speed >= 0 ? 1 : -1);
+  }
+
+  player.x += Math.cos(player.angle) * player.speed * dt;
+  player.y += Math.sin(player.angle) * player.speed * dt;
+
+  const sampleIndex = nearestTrack(player.x, player.y).index;
+  const rawProgress = sampleIndex / 3600;
+  let delta = rawProgress - player.progress;
+  if (delta > 0.5) delta -= 1;
+  if (delta < -0.5) delta += 1;
+  if (delta > 0.002 && delta < 0.08) player.progress = rawProgress;
+  if (delta < -0.002 && delta > -0.08) player.progress = rawProgress;
+
+  if (player.progress < 0.08 && player.lapProgress > 0.92) {
+    const lapTime = now - state.lapStart;
+    if (lapTime > 30000) {
+      state.bestLap = Math.min(state.bestLap, lapTime);
+      $("bestLap").textContent = formatTime(state.bestLap);
+      player.laps++;
+      state.lap++;
+      state.lapStart = now;
+      if (player.laps >= state.laps) finishRace();
+      else $("lap").textContent = String(state.lap);
+    }
+  }
+  player.lapProgress = player.progress;
+
+  $("status").textContent = offTrack ? "RUNNING WIDE" : "TRACK CLEAR";
+  $("status").style.borderColor = offTrack ? "#f3ba36" : "#43cda0";
+  $("currentLap").textContent = formatTime(now - state.lapStart);
+}
+
+function updateAI(dt) {
+  if (!state.started || state.finished) return;
+  ai.forEach((car, i) => {
+    car.progress = (car.progress + car.speed * dt * (1 + i * 0.018)) % 1;
+  });
+}
+
+function finishRace() {
+  state.finished = true;
+  const leaderboard = getLeaderboard();
+  const pos = leaderboard.findIndex((entry) => entry.name === "YOU") + 1;
+  $("finishTitle").textContent = `${positionSuffix(pos)} place · ${formatTime(performance.now() - state.raceStart)}`;
+  $("finish").classList.remove("hidden");
+}
+
+function positionSuffix(pos) {
+  if (pos === 1) return "1st";
+  if (pos === 2) return "2nd";
+  if (pos === 3) return "3rd";
+  return `${pos}th`;
+}
+
+function getLeaderboard() {
+  return [
+    { name: "YOU", progress: player.progress + player.laps, color: "#e21b2d", player: true },
+    ...ai.map((car) => ({ name: car.name, progress: car.progress + car.lap, color: car.color })),
+  ].sort((a, b) => b.progress - a.progress);
+}
+
+function updateHUD(now) {
+  const kmh = Math.round(Math.abs(player.speed) * 0.72);
+  $("speed").textContent = kmh;
+  let gear = "N";
+  if (kmh > 0) gear = Math.min(8, Math.max(1, Math.ceil(kmh / 38)));
+  $("gear").textContent = gear;
+  $("rpm").style.width = `${Math.min(100, ((kmh % 38) / 38) * 100)}%`;
+  $("ers").style.width = `${state.ers}%`;
+  $("ersText").textContent = `${Math.round(state.ers)}%`;
+
+  const board = getLeaderboard();
+  const pos = board.findIndex((entry) => entry.player) + 1;
+  $("position").textContent = pos;
+  $("leaderboard").innerHTML = board.slice(0, 8).map((entry, i) =>
+    `<div class="leaderboard-row ${entry.player ? "player" : ""}" style="--driver:${entry.color}">
+      <b>${i + 1}</b><span>${entry.name}</span><span>${entry.player ? "YOU" : "±" + (i + 1)}</span>
+    </div>`
+  ).join("");
+}
+
+function drawTrack() {
+  ctx.fillStyle = "#202d22";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = "#5a625c";
+  ctx.lineWidth = 140;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  trackSamples.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#30343a";
+  ctx.lineWidth = 112;
+  ctx.stroke();
+
+  ctx.setLineDash([12, 12]);
+  ctx.strokeStyle = "rgba(255,255,255,.5)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([14, 14]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.save();
+  ctx.translate(trackPoint(-Math.PI / 2).x, trackPoint(-Math.PI / 2).y);
+  ctx.rotate(trackAngle(-Math.PI / 2));
+  ctx.fillStyle = "#111";
+  ctx.fillRect(-4, -56, 8, 112);
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 2; col++) {
+      ctx.fillStyle = (row + col) % 2 ? "#ededed" : "#171717";
+      ctx.fillRect(-4 + col * 4, -56 + row * 14, 4, 14);
+    }
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = "#b8bec0";
+  ctx.globalAlpha = 0.35;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  trackSamples.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+  ctx.closePath();
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  drawKerbs();
+}
+
+function drawKerbs() {
+  for (let i = 0; i < 3600; i += 25) {
+    const t = i / 3600 * Math.PI * 2;
+    const p = trackPoint(t);
+    const angle = trackAngle(t);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(angle);
+    ctx.fillStyle = i % 50 ? "#e8e8e8" : "#e21b2d";
+    ctx.fillRect(-8, -68, 16, 10);
+    ctx.fillRect(-8, 58, 16, 10);
+    ctx.restore();
+  }
+}
+
+function pointAtProgress(progress, offset) {
+  const t = progress * Math.PI * 2;
+  const p = trackPoint(t);
+  const angle = trackAngle(t);
+  return {
+    x: p.x + Math.cos(angle + Math.PI / 2) * offset,
+    y: p.y + Math.sin(angle + Math.PI / 2) * offset,
+    angle,
+  };
+}
+
+function drawCar(x, y, angle, color, isPlayer = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.beginPath();
+  ctx.ellipse(-2, 3, 13, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#121212";
+  ctx.fillRect(-9, -8, 5, 4);
+  ctx.fillRect(5, -8, 5, 4);
+  ctx.fillRect(-9, 4, 5, 4);
+  ctx.fillRect(5, 4, 5, 4);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-12, -6);
+  ctx.lineTo(7, -7);
+  ctx.lineTo(13, 0);
+  ctx.lineTo(7, 7);
+  ctx.lineTo(-12, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#dfe5e8";
+  ctx.fillRect(-6, -5, 7, 10);
+  ctx.fillStyle = "#101419";
+  ctx.fillRect(-2, -4, 5, 8);
+  if (isPlayer) {
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-13, -8, 27, 16);
+  }
+  ctx.restore();
+}
+
+function draw() {
+  drawTrack();
+  ai.forEach((car) => {
+    const p = pointAtProgress(car.progress, car.offset);
+    drawCar(p.x, p.y, p.angle, car.color);
+  });
+  drawCar(player.x, player.y, player.angle, "#e21b2d", true);
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.032, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (!state.started && !state.finished) {
+    state.countdownTimer += dt;
+    const n = 4 - Math.floor(state.countdownTimer);
+    if (n > 0) $("countdown").textContent = n === 4 ? "3" : n;
+    if (n <= 0) {
+      $("countdown").textContent = "GO";
+      if (state.countdownTimer > 1.3) {
+        $("countdown").textContent = "";
+        state.started = true;
+        state.raceStart = now;
+        state.lapStart = now;
+      }
+    }
+  }
+
+  updatePlayer(dt, now);
+  updateAI(dt);
+  updateHUD(now);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+});
+window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+function bindTouch(id, key) {
+  const el = $(id);
+  const on = (e) => { e.preventDefault(); keys[key] = true; };
+  const off = (e) => { e.preventDefault(); keys[key] = false; };
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointercancel", off);
+  el.addEventListener("pointerleave", off);
+}
+bindTouch("leftBtn", "TouchLeft");
+bindTouch("rightBtn", "TouchRight");
+bindTouch("brakeBtn", "TouchBrake");
+bindTouch("throttleBtn", "TouchThrottle");
+$("restart").addEventListener("click", reset);
+
+reset();
+requestAnimationFrame(loop);

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Apex Grand Prix</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">AGP</span>
+          <span>APEX GRAND PRIX</span>
+        </div>
+        <div class="session-info">
+          <span>MONZA 2026</span>
+          <span class="weather"><i></i> 24°C · DRY</span>
+        </div>
+      </header>
+
+      <section class="race-layout">
+        <aside class="left-panel">
+          <div class="position-block">
+            <span class="eyebrow">POSITION</span>
+            <strong id="position">8</strong><span>/ 8</span>
+          </div>
+          <div class="lap-block">
+            <span class="eyebrow">LAP</span>
+            <strong id="lap">1</strong><span>/ 3</span>
+          </div>
+          <div class="timing">
+            <div><span>CURRENT</span><b id="currentLap">--:--.---</b></div>
+            <div><span>BEST</span><b id="bestLap">--:--.---</b></div>
+          </div>
+          <div class="leaderboard" id="leaderboard"></div>
+        </aside>
+
+        <div class="track-wrap">
+          <canvas id="game" width="1100" height="700"></canvas>
+          <div id="countdown" class="countdown"></div>
+          <div id="finish" class="finish hidden">
+            <span id="finishEyebrow">CHEQUERED FLAG</span>
+            <strong id="finishTitle">Race Complete</strong>
+            <button id="restart">RACE AGAIN</button>
+          </div>
+          <div class="mobile-controls" aria-label="Touch controls">
+            <button id="leftBtn" aria-label="Steer left">←</button>
+            <button id="rightBtn" aria-label="Steer right">→</button>
+            <button id="brakeBtn" aria-label="Brake">BRAKE</button>
+            <button id="throttleBtn" aria-label="Accelerate">THROTTLE</button>
+          </div>
+        </div>
+
+        <aside class="right-panel">
+          <div class="speedometer">
+            <span class="eyebrow">SPEED</span>
+            <strong id="speed">0</strong>
+            <small>KM/H</small>
+          </div>
+          <div class="gear-block">
+            <span class="eyebrow">GEAR</span>
+            <strong id="gear">N</strong>
+            <div class="rpm"><i id="rpm"></i></div>
+          </div>
+          <div class="energy">
+            <div><span>ERS</span><b id="ersText">100%</b></div>
+            <div class="ers-track"><i id="ers"></i></div>
+          </div>
+          <div class="status" id="status">TRACK CLEAR</div>
+        </aside>
+      </section>
+    </main>
+    <section id="menu" class="modal-screen">
+      <div class="menu-card">
+        <span class="eyebrow">APEX GRAND PRIX · MONZA</span>
+        <h1 id="menuTitle">Choose your race</h1>
+        <p id="menuMessage">Race solo against AI or create a private room for friends.</p>
+        <div id="homeActions" class="menu-actions">
+          <button id="soloButton" class="primary-button">SOLO RACE · 8 CARS</button>
+          <button id="createRoomButton">CREATE PRIVATE ROOM</button>
+          <div class="join-row">
+            <input id="joinCodeInput" maxlength="6" placeholder="ROOM CODE" aria-label="Room code" autocomplete="off" />
+            <button id="joinRoomButton">JOIN</button>
+          </div>
+        </div>
+        <div id="lobby" class="lobby hidden">
+          <div class="room-code-line">ROOM CODE <strong id="roomCode">------</strong></div>
+          <p>Share this code with friends. Up to 8 human racers.</p>
+          <div id="roomPlayers" class="room-players"></div>
+          <div class="menu-actions">
+            <button id="readyButton">I'M READY</button>
+            <button id="startRaceButton" class="primary-button" disabled>START RACE</button>
+            <button id="leaveRoomButton" class="secondary-button">LEAVE ROOM</button>
+          </div>
+        </div>
+        <div id="networkStatus" class="network-status" role="status"></div>
+      </div>
+    </section>
+    <script src="game.js"></script>
+  </body>
+</html>
