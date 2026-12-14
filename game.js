@@ -4,6 +4,14 @@ const ctx = canvas.getContext("2d");
 const $ = (id) => document.getElementById(id);
 const trackSamples = [];
 const keys = {};
+let raceMode = "menu";
+let socket = null;
+let playerId = null;
+let roomCode = null;
+let isHost = false;
+let roomPhase = "waiting";
+let roomStartAt = 0;
+let multiplayerCars = [];
 const raceCars = [
   { name: "VER", color: "#4b55d9" },
   { name: "NOR", color: "#ff8700" },
@@ -111,6 +119,10 @@ function formatTime(ms) {
 }
 
 function updatePlayer(dt, now) {
+  if (raceMode === "multiplayer") {
+    sendInput();
+    return;
+  }
   if (!state.started || state.finished) return;
 
   const throttle = keys.ArrowUp || keys.KeyW || keys.TouchThrottle;
@@ -172,6 +184,7 @@ function updatePlayer(dt, now) {
 }
 
 function updateAI(dt) {
+  if (raceMode !== "solo") return;
   if (!state.started || state.finished) return;
   ai.forEach((car, i) => {
     car.progress = (car.progress + car.speed * dt * (1 + i * 0.018)) % 1;
@@ -330,6 +343,24 @@ function drawCar(x, y, angle, color, isPlayer = false) {
 
 function draw() {
   drawTrack();
+  if (raceMode === "multiplayer" && multiplayerCars.length) {
+    multiplayerCars.forEach((entry, index) => {
+      const car = entry.car;
+      const t = car.progress * Math.PI * 2;
+      const p = trackPoint(t);
+      const angle = trackAngle(t);
+      const lateral = index % 2 ? 18 : -18;
+      const colors = ["#e21b2d", "#4b55d9", "#ff8700", "#27a8b9", "#dc1f26", "#f0e68c", "#c55ac2", "#43cda0"];
+      drawCar(
+        car.x,
+        car.y,
+        car.angle,
+        colors[index % colors.length],
+        entry.id === playerId
+      );
+    });
+    return;
+  }
   ai.forEach((car) => {
     const p = pointAtProgress(car.progress, car.offset);
     drawCar(p.x, p.y, p.angle, car.color);
@@ -342,7 +373,7 @@ function loop(now) {
   const dt = Math.min(0.032, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (!state.started && !state.finished) {
+  if (raceMode === "solo" && !state.started && !state.finished) {
     state.countdownTimer += dt;
     const n = 4 - Math.floor(state.countdownTimer);
     if (n > 0) $("countdown").textContent = n === 4 ? "3" : n;
@@ -354,6 +385,17 @@ function loop(now) {
         state.raceStart = now;
         state.lapStart = now;
       }
+    }
+
+    if (raceMode === "multiplayer" && roomPhase === "countdown") {
+      const remaining = roomStartAt - now;
+      if (remaining > 3000) $("countdown").textContent = "3";
+      else if (remaining > 2000) $("countdown").textContent = "2";
+      else if (remaining > 1000) $("countdown").textContent = "1";
+      else if (remaining > 0) $("countdown").textContent = "GO";
+      else $("countdown").textContent = "";
+    } else if (raceMode === "multiplayer" && roomPhase === "racing") {
+      $("countdown").textContent = "";
     }
   }
 
@@ -383,7 +425,162 @@ bindTouch("leftBtn", "TouchLeft");
 bindTouch("rightBtn", "TouchRight");
 bindTouch("brakeBtn", "TouchBrake");
 bindTouch("throttleBtn", "TouchThrottle");
-$("restart").addEventListener("click", reset);
+
+function showMenu() {
+  $("menu").classList.remove("hidden");
+  $("homeActions").classList.remove("hidden");
+  $("lobby").classList.add("hidden");
+}
+
+function openSocket(onReady) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    onReady();
+    return;
+  }
+  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  socket = new WebSocket(`${protocol}//${location.host}`);
+  socket.addEventListener("open", onReady);
+  socket.addEventListener("message", (event) => {
+    let message;
+    try {
+      message = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+
+    if (message.type === "joined") {
+      playerId = message.id;
+      roomCode = message.code;
+      $("roomCode").textContent = roomCode;
+    } else if (message.type === "room") {
+      roomPhase = message.phase;
+      roomStartAt = message.startAt || 0;
+      isHost = message.hostId === playerId;
+      $("homeActions").classList.add("hidden");
+      $("lobby").classList.remove("hidden");
+      $("roomCode").textContent = message.code;
+      const readyCount = message.players.filter((player) => player.ready).length;
+      $("startRaceButton").disabled = !isHost || readyCount !== message.players.length;
+      $("roomPlayers").innerHTML = message.players.map((player) =>
+        `<div class="room-player"><span>${escapeHtml(player.name)}</span><span>${player.ready ? "READY" : "WAITING"}${player.host ? " · HOST" : ""}</span></div>`
+      ).join("");
+
+      if (roomPhase === "countdown") {
+        raceMode = "multiplayer";
+        $("menu").classList.add("hidden");
+      } else if (roomPhase === "racing") {
+        raceMode = "multiplayer";
+        $("menu").classList.add("hidden");
+        state.started = true;
+      } else if (roomPhase === "finished") {
+        $("finishEyebrow").textContent = "RACE COMPLETE";
+        $("finishTitle").textContent = "Human multiplayer results";
+        $("finish").classList.remove("hidden");
+      }
+    } else if (message.type === "race-state") {
+      multiplayerCars = message.players;
+      if (message.phase === "racing") state.started = true;
+      if (message.phase === "finished") {
+        $("finishEyebrow").textContent = "RACE COMPLETE";
+        const position = multiplayerCars.findIndex((entry) => entry.id === playerId) + 1;
+        $("finishTitle").textContent = `${positionSuffix(position)} place`;
+        $("finish").classList.remove("hidden");
+      }
+      updateMultiplayerHUD();
+    } else if (message.type === "error") {
+      $("networkStatus").textContent = message.message;
+    }
+  });
+  socket.addEventListener("close", () => {
+    if (raceMode === "multiplayer") $("networkStatus").textContent = "Connection lost.";
+  });
+}
+
+function socketSend(message) {
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
+
+function escapeHtml(value) {
+  const element = document.createElement("span");
+  element.textContent = String(value);
+  return element.innerHTML;
+}
+
+function sendInput() {
+  socketSend({
+    type: "input",
+    input: {
+      throttle: Boolean(keys.ArrowUp || keys.KeyW || keys.TouchThrottle),
+      brake: Boolean(keys.ArrowDown || keys.KeyS || keys.TouchBrake),
+      left: Boolean(keys.ArrowLeft || keys.KeyA || keys.TouchLeft),
+      right: Boolean(keys.ArrowRight || keys.KeyD || keys.TouchRight),
+      boost: Boolean(keys.ShiftLeft || keys.Space),
+    },
+  });
+}
+
+function updateMultiplayerHUD() {
+  const local = multiplayerCars.find((entry) => entry.id === playerId);
+  if (!local) return;
+  const kmh = Math.round(Math.abs(local.car.speed || 0) * 0.72);
+  $("speed").textContent = kmh;
+  $("gear").textContent = kmh ? Math.min(8, Math.max(1, Math.ceil(kmh / 38))) : "N";
+  $("lap").textContent = String(Math.min(3, (local.car.laps || 0) + 1));
+  const position = multiplayerCars.findIndex((entry) => entry.id === playerId) + 1;
+  $("position").textContent = position > 0 ? position : "-";
+  $("leaderboard").innerHTML = multiplayerCars.slice(0, 8).map((entry, index) =>
+    `<div class="leaderboard-row ${entry.id === playerId ? "player" : ""}" style="--driver:#e21b2d">
+      <b>${index + 1}</b><span>${escapeHtml(entry.name)}</span><span>${entry.id === playerId ? "YOU" : ""}</span>
+    </div>`
+  ).join("");
+  $("ers").style.width = `${local.car.ers || 0}%`;
+  $("ersText").textContent = `${Math.round(local.car.ers || 0)}%`;
+}
+
+$("soloButton").addEventListener("click", () => {
+  raceMode = "solo";
+  state.started = false;
+  state.finished = false;
+  state.countdownTimer = 0;
+  ai.forEach((car, i) => {
+    car.progress = i * 0.011 + 0.04;
+  });
+  reset();
+  $("menu").classList.add("hidden");
+});
+
+$("createRoomButton").addEventListener("click", () => {
+  raceMode = "multiplayer";
+  openSocket(() => socketSend({ type: "create", name: $("playerName").value }));
+});
+
+$("joinRoomButton").addEventListener("click", () => {
+  raceMode = "multiplayer";
+  const code = $("joinCodeInput").value.trim().toUpperCase();
+  openSocket(() => socketSend({ type: "join", code, name: $("playerName").value }));
+});
+
+$("readyButton").addEventListener("click", () => {
+  socketSend({ type: "ready", ready: true });
+  $("readyButton").disabled = true;
+  $("readyButton").textContent = "READY";
+});
+
+$("startRaceButton").addEventListener("click", () => socketSend({ type: "start" }));
+
+$("leaveRoomButton").addEventListener("click", () => {
+  socketSend({ type: "leave" });
+  raceMode = "menu";
+  multiplayerCars = [];
+  roomCode = null;
+  playerId = null;
+  showMenu();
+});
+
+$("restart").addEventListener("click", () => {
+  if (raceMode === "solo") reset();
+  else showMenu();
+});
 
 reset();
 requestAnimationFrame(loop);

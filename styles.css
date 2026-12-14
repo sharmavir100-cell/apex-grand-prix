@@ -244,6 +244,8 @@ canvas { width: 100%; height: 100%; display: block; }
 .menu-actions .primary-button { background: var(--red); border-color: var(--red); }
 .menu-actions .secondary-button { color: #c4c7cd; background: transparent; }
 .menu-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.name-field { display: grid; gap: 7px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 1.5px; }
+.name-field input { height: 42px; border: 1px solid #393d45; border-radius: 3px; padding: 0 12px; color: #fff; background: #0c0e11; font: 600 14px Arial, sans-serif; }
 .join-row { display: grid; grid-template-columns: 1fr 76px; gap: 8px; }
 .join-row input {
   min-width: 0;
