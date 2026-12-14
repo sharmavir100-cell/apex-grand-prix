@@ -311,32 +311,111 @@ function drawCar(x, y, angle, color, isPlayer = false) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.fillStyle = "rgba(0,0,0,.35)";
+  ctx.fillStyle = "rgba(0,0,0,.42)";
   ctx.beginPath();
-  ctx.ellipse(-2, 3, 13, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 3, 21, 12, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#121212";
-  ctx.fillRect(-9, -8, 5, 4);
-  ctx.fillRect(5, -8, 5, 4);
-  ctx.fillRect(-9, 4, 5, 4);
-  ctx.fillRect(5, 4, 5, 4);
+
+  if (isPlayer) {
+    ctx.shadowColor = "rgba(255,255,255,.7)";
+    ctx.shadowBlur = 9;
+  }
+
+  // Wide slick tyres sit outside the narrow chassis.
+  ctx.fillStyle = "#090a0b";
+  ctx.fillRect(-14, -12, 9, 7);
+  ctx.fillRect(8, -12, 9, 7);
+  ctx.fillRect(-14, 5, 9, 7);
+  ctx.fillRect(8, 5, 9, 7);
+  ctx.fillStyle = "#34383c";
+  ctx.fillRect(-12, -11, 5, 1);
+  ctx.fillRect(10, -11, 5, 1);
+  ctx.fillRect(-12, 10, 5, 1);
+  ctx.fillRect(10, 10, 5, 1);
+
+  // Rear wing, endplates, and front wing.
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#17191d";
+  ctx.fillRect(-19, -10, 4, 20);
+  ctx.fillRect(-20, -12, 7, 2);
+  ctx.fillRect(-20, 10, 7, 2);
+  ctx.fillStyle = color;
+  ctx.fillRect(15, -12, 3, 24);
+  ctx.fillStyle = "#e7e9eb";
+  ctx.fillRect(16, -13, 6, 2);
+  ctx.fillRect(16, 11, 6, 2);
+
+  // Main body, tapering to a pointed nose at the front.
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(-12, -6);
-  ctx.lineTo(7, -7);
-  ctx.lineTo(13, 0);
-  ctx.lineTo(7, 7);
-  ctx.lineTo(-12, 6);
+  ctx.moveTo(-16, -5);
+  ctx.lineTo(-11, -8);
+  ctx.lineTo(-3, -7);
+  ctx.lineTo(3, -5);
+  ctx.lineTo(12, -4);
+  ctx.lineTo(20, -1.5);
+  ctx.lineTo(20, 1.5);
+  ctx.lineTo(12, 4);
+  ctx.lineTo(3, 5);
+  ctx.lineTo(-3, 7);
+  ctx.lineTo(-11, 8);
+  ctx.lineTo(-16, 5);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#dfe5e8";
-  ctx.fillRect(-6, -5, 7, 10);
-  ctx.fillStyle = "#101419";
-  ctx.fillRect(-2, -4, 5, 8);
+
+  // Sidepod inlets and the centreline highlight.
+  ctx.fillStyle = "rgba(10,12,15,.72)";
+  ctx.fillRect(-7, -6, 8, 3);
+  ctx.fillRect(-7, 3, 8, 3);
+  ctx.strokeStyle = "rgba(255,255,255,.72)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-13, 0);
+  ctx.lineTo(17, 0);
+  ctx.stroke();
+
+  // Cockpit, driver helmet, and halo.
+  ctx.fillStyle = "#111820";
+  ctx.beginPath();
+  ctx.ellipse(-3, 0, 6.5, 4.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = isPlayer ? "#f5f0d0" : "#cbd2d9";
+  ctx.beginPath();
+  ctx.arc(-3, 0, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#d9dde1";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-7, -4);
+  ctx.quadraticCurveTo(-1, -6, 3, -3);
+  ctx.moveTo(-7, 4);
+  ctx.quadraticCurveTo(-1, 6, 3, 3);
+  ctx.stroke();
+
+  // Small rear light and team-colour side marking.
+  ctx.fillStyle = "#ff3037";
+  ctx.fillRect(-17, -2, 2, 4);
+  ctx.fillStyle = "rgba(255,255,255,.88)";
+  ctx.fillRect(4, -1, 5, 2);
+
   if (isPlayer) {
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(-13, -8, 27, 16);
+    ctx.strokeStyle = "rgba(255,255,255,.9)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-15, -5);
+    ctx.lineTo(-11, -8);
+    ctx.lineTo(-3, -7);
+    ctx.lineTo(3, -5);
+    ctx.lineTo(12, -4);
+    ctx.lineTo(20, -1.5);
+    ctx.lineTo(20, 1.5);
+    ctx.lineTo(12, 4);
+    ctx.lineTo(3, 5);
+    ctx.lineTo(-3, 7);
+    ctx.lineTo(-11, 8);
+    ctx.lineTo(-15, 5);
+    ctx.closePath();
+    ctx.stroke();
   }
   ctx.restore();
 }
