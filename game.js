@@ -374,22 +374,86 @@ function drawCar(x, y, angle, color, isPlayer = false) {
   ctx.lineTo(17, 0);
   ctx.stroke();
 
-  // Cockpit, driver helmet, and halo.
+  // Open cockpit and seated driver.
   ctx.fillStyle = "#111820";
   ctx.beginPath();
-  ctx.ellipse(-3, 0, 6.5, 4.1, 0, 0, Math.PI * 2);
+  ctx.ellipse(-2.5, 0, 7.2, 4.8, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = isPlayer ? "#f5f0d0" : "#cbd2d9";
+
+  ctx.fillStyle = "#252b32";
   ctx.beginPath();
-  ctx.arc(-3, 0, 2.4, 0, Math.PI * 2);
+  ctx.ellipse(-4.2, 0, 3.8, 2.8, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = "#d9dde1";
+
+  // Arms reach forward to the steering wheel; gloves sit just ahead of the helmet.
+  ctx.strokeStyle = "#c5cbd0";
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-2, -2);
+  ctx.lineTo(2, -3.2);
+  ctx.lineTo(4.5, -2.3);
+  ctx.moveTo(-2, 2);
+  ctx.lineTo(2, 3.2);
+  ctx.lineTo(4.5, 2.3);
+  ctx.stroke();
+  ctx.fillStyle = isPlayer ? "#fff0bc" : "#e4e6e8";
+  ctx.beginPath();
+  ctx.arc(4.5, -2.3, 1.15, 0, Math.PI * 2);
+  ctx.arc(4.5, 2.3, 1.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#aeb5bd";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(-7, -4);
-  ctx.quadraticCurveTo(-1, -6, 3, -3);
-  ctx.moveTo(-7, 4);
-  ctx.quadraticCurveTo(-1, 6, 3, 3);
+  ctx.arc(5.2, 0, 2.1, -1.05, 1.05);
+  ctx.stroke();
+
+  // Helmet shell, team-colour crown stripe, and dark reflective visor.
+  const helmet = ctx.createRadialGradient(-4.2, -1.8, 0.4, -3.4, 0, 4.8);
+  helmet.addColorStop(0, "#ffffff");
+  helmet.addColorStop(0.55, "#dce1e6");
+  helmet.addColorStop(1, "#7f8993");
+  ctx.fillStyle = helmet;
+  ctx.beginPath();
+  ctx.ellipse(-3.5, 0, 4.3, 3.45, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#f4f6f7";
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  ctx.moveTo(-6.2, -2.3);
+  ctx.quadraticCurveTo(-3.7, -3.5, -1.4, -2.4);
+  ctx.stroke();
+
+  const visor = ctx.createLinearGradient(-1.5, -1.8, 1.4, 1.8);
+  visor.addColorStop(0, "#557284");
+  visor.addColorStop(0.45, "#172b38");
+  visor.addColorStop(1, "#070e14");
+  ctx.fillStyle = visor;
+  ctx.beginPath();
+  ctx.moveTo(-1.3, -2.15);
+  ctx.quadraticCurveTo(1.2, -1.8, 1.1, 0);
+  ctx.quadraticCurveTo(1.2, 1.8, -1.3, 2.15);
+  ctx.quadraticCurveTo(-0.15, 0, -1.3, -2.15);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(227,244,255,.82)";
+  ctx.lineWidth = 0.65;
+  ctx.beginPath();
+  ctx.moveTo(-0.7, -1.55);
+  ctx.quadraticCurveTo(0.2, -1.2, 0.45, -0.5);
+  ctx.stroke();
+
+  // Protective halo rails frame the helmet.
+  ctx.strokeStyle = "#d9dde1";
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(-8, -4);
+  ctx.quadraticCurveTo(-1, -6.5, 4, -3);
+  ctx.moveTo(-8, 4);
+  ctx.quadraticCurveTo(-1, 6.5, 4, 3);
   ctx.stroke();
 
   // Small rear light and team-colour side marking.
