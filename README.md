@@ -17,6 +17,12 @@ The default server is loopback-only at `http://127.0.0.1:4173/`.
 - The room host starts after every player is ready.
 - Solo races continue to use 7 AI opponents.
 
+## Offline play
+
+After the game has loaded once over HTTPS (or localhost), the browser caches the
+game files so solo races can be played without Wi-Fi. Multiplayer still requires
+an internet connection.
+
 ## Render deployment
 
 Use `render.yaml` or configure a Node web service with:

@@ -16,6 +16,7 @@ const files = {
   "/index.html": ["index.html", "text/html; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
   "/game.js": ["game.js", "text/javascript; charset=utf-8"],
+  "/service-worker.js": ["service-worker.js", "text/javascript; charset=utf-8"],
 };
 
 const server = http.createServer((req, res) => {
