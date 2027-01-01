@@ -20,12 +20,13 @@ const files = {
 };
 
 const server = http.createServer((req, res) => {
-  if (req.url === "/health") {
+  const requestPath = new URL(req.url, "http://localhost").pathname.replace(/\/+$/, "") || "/";
+  if (requestPath === "/health") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     res.end("ok");
     return;
   }
-  const file = files[req.url];
+  const file = files[requestPath];
   if (!file) {
     res.writeHead(404);
     res.end("Not found");
