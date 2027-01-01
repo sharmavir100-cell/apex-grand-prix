@@ -78,7 +78,7 @@ function nearestTrack(x, y) {
       result = i;
     }
   }
-  return { index: result, distance: Math.sqrt(shortest) };
+  return { index: result, distance: Math.sqrt(shortest), sample: trackSamples[result] };
 }
 
 function makeCode() {
@@ -149,7 +149,7 @@ function join(socket, code, name) {
   if (room.players.size >= ROOM_LIMIT) throw new Error("The room is full.");
 
   const index = room.players.size;
-  const progress = 0.75 - index * 0.008;
+  const progress = 0.75 + index * 0.008;
   const t = progress * Math.PI * 2;
   const point = trackPoint(t);
   const angle = trackAngle(t);
@@ -196,15 +196,17 @@ function stepPlayer(player, dt, now) {
   const input = player.input;
   const offTrack = nearestTrack(car.x, car.y).distance > 82;
   if (input.throttle) car.speed += (offTrack ? 280 : 520) * dt;
-  if (input.brake) car.speed -= 760 * dt;
+  if (input.brake) car.speed = Math.max(0, car.speed - 760 * dt);
   if (input.boost && input.throttle && car.ers > 0 && car.speed > 40) {
     car.speed += 390 * dt;
     car.ers = Math.max(0, car.ers - 24 * dt);
   } else {
     car.ers = Math.min(100, car.ers + 7 * dt);
   }
-  car.speed -= (offTrack ? 260 : 72) * dt;
-  car.speed = Math.max(-70, Math.min(offTrack ? 100 : 330, car.speed));
+  if (!input.throttle && !input.brake) {
+    car.speed = Math.max(0, car.speed - (offTrack ? 260 : 72) * dt);
+  }
+  car.speed = Math.min(offTrack ? 100 : 330, car.speed);
   const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (Math.abs(car.speed) > 3) {
     const scale = Math.min(1.5, 0.55 + Math.abs(car.speed) / 220);
@@ -213,7 +215,23 @@ function stepPlayer(player, dt, now) {
   car.x += Math.cos(car.angle) * car.speed * dt;
   car.y += Math.sin(car.angle) * car.speed * dt;
 
-  const rawProgress = nearestTrack(car.x, car.y).index / 3600;
+  const nearest = nearestTrack(car.x, car.y);
+  const rawProgress = nearest.index / 3600;
+  if (nearest.distance > 24) {
+    const dx = car.x - nearest.sample.x;
+    const dy = car.y - nearest.sample.y;
+    const scale = 24 / nearest.distance;
+    car.x = nearest.sample.x + dx * scale;
+    car.y = nearest.sample.y + dy * scale;
+    car.progress = rawProgress;
+  }
+  const trackDirection = trackAngle(rawProgress * Math.PI * 2);
+  const headingError = Math.atan2(
+    Math.sin(car.angle - trackDirection),
+    Math.cos(car.angle - trackDirection)
+  );
+  car.angle = trackDirection + Math.max(-0.16, Math.min(0.16, headingError));
+
   let delta = rawProgress - car.progress;
   if (delta > 0.5) delta -= 1;
   if (delta < -0.5) delta += 1;

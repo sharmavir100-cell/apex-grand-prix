@@ -1,6 +1,10 @@
 # apex-grand-prix
 Apex Grand Prix browser racing game
 
+Races use a first-person open-wheel cockpit with a halo and F1-style steering
+wheel. Use arrow keys or WASD to steer, accelerate, and brake; on touchscreens,
+press and hold the on-screen controls.
+
 ## Run locally
 
 ```bash

@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "apex-grand-prix-v1";
+const CACHE_NAME = "apex-grand-prix-v2";
 const APP_SHELL = ["/", "/index.html", "/styles.css", "/game.js"];
 
 self.addEventListener("install", (event) => {
